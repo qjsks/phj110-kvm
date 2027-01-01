@@ -23,23 +23,53 @@ jobs:
           aarch64-linux-gnu-elfedit --version | head -1
           df -h
 
+      - name: Cache clang r416183b
+        id: cache-clang
+        uses: actions/cache@v4
+        with:
+          path: ~/toolchains/clang-r416183b
+          key: clang-r416183b-lineage-20-v1
+
       - name: Fetch clang r416183b
+        if: steps.cache-clang.outputs.cache-hit != 'true'
         run: |
           mkdir -p "$HOME/toolchains"
           git clone --depth 1 https://github.com/LineageOS/android_prebuilts_clang_kernel_linux-x86_clang-r416183b.git "$HOME/toolchains/clang-r416183b"
           test -x "$HOME/toolchains/clang-r416183b/bin/clang"
           "$HOME/toolchains/clang-r416183b/bin/clang" --version | head -1
-          du -sh "$HOME/toolchains/clang-r416183b"
+
+      - name: Cache kernel source
+        id: cache-kernel
+        uses: actions/cache@v4
+        with:
+          path: kernel
+          key: kernel-oppo-mt6833-t13-a58-v1
 
       - name: Clone OPPO A58 5G kernel source
+        if: steps.cache-kernel.outputs.cache-hit != 'true'
         run: |
           git clone --depth 1 --branch oppo/mt6833_t_13.0_a58_5g https://github.com/oppo-source/android_kernel_oppo_mt6833.git kernel
+          du -sh kernel
+
+      - name: Cache modules source
+        id: cache-modules
+        uses: actions/cache@v4
+        with:
+          path: modules
+          key: modules-oppo-mt6833-t13-a58-v1
+
+      - name: Clone OPPO modules source (vendor/oplus)
+        if: steps.cache-modules.outputs.cache-hit != 'true'
+        run: |
           git clone --depth 1 --branch oppo/mt6833_t_13.0_a58_5g https://github.com/oppo-source/android_kernel_modules_oppo_mt6833.git modules
+          du -sh modules
+
+      - name: Prepare vendor/oplus
+        run: |
           mkdir -p "$GITHUB_WORKSPACE/vendor"
           cp -a modules/vendor/oplus "$GITHUB_WORKSPACE/vendor/oplus"
           ls "$GITHUB_WORKSPACE/vendor/oplus/kernel/oplus_performance/sched_assist" | head
           test -f kernel/kernel/sched_assist/Kconfig && echo "sched_assist symlink OK"
-          du -sh kernel modules
           df -h
 
       - name: Configure KVM defconfig
@@ -55,7 +85,7 @@ jobs:
         run: |
           export PATH="$HOME/toolchains/clang-r416183b/bin:$PATH"
           cd kernel
-          make O="$GITHUB_WORKSPACE/out" ARCH=arm64 CC=clang LLVM=1 LLVM_IAS=1 CROSS_COMPILE=aarch64-linux-gnu- CROSS_COMPILE_COMPAT=arm-linux-gnueabi- -j"$(nproc)" Image
+          make O="$GITHUB_WORKSPACE/out" ARCH=arm64 CC=clang LLVM=1 LLVM_IAS=1 CROSS_COMPILE=aarch64-linux-gnu- CROSS_COMPILE_COMPAT=arm-linux-gnueabi- KCFLAGS="-Wno-error=strict-prototypes" -j"$(nproc)" Image
           ls -l "$GITHUB_WORKSPACE/out/arch/arm64/boot/"
           gzip -9 -c "$GITHUB_WORKSPACE/out/arch/arm64/boot/Image" > "$GITHUB_WORKSPACE/Image.gz"
           ls -l "$GITHUB_WORKSPACE/Image.gz"
