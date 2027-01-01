@@ -42,14 +42,14 @@ jobs:
         id: cache-kernel
         uses: actions/cache@v4
         with:
-          path: kernel
-          key: kernel-oppo-mt6833-t13-a58-v1
+          path: kernel-4.19
+          key: kernel-oppo-mt6833-t13-a58-v2
 
       - name: Clone OPPO A58 5G kernel source
         if: steps.cache-kernel.outputs.cache-hit != 'true'
         run: |
-          git clone --depth 1 --branch oppo/mt6833_t_13.0_a58_5g https://github.com/oppo-source/android_kernel_oppo_mt6833.git kernel
-          du -sh kernel
+          git clone --depth 1 --branch oppo/mt6833_t_13.0_a58_5g https://github.com/oppo-source/android_kernel_oppo_mt6833.git kernel-4.19
+          du -sh kernel-4.19
 
       - name: Cache modules source
         id: cache-modules
@@ -64,17 +64,17 @@ jobs:
           git clone --depth 1 --branch oppo/mt6833_t_13.0_a58_5g https://github.com/oppo-source/android_kernel_modules_oppo_mt6833.git modules
           du -sh modules
 
-      - name: Prepare vendor/oplus
+      - name: Prepare vendor
         run: |
           mkdir -p "$GITHUB_WORKSPACE/vendor"
-          cp -a modules/vendor/oplus "$GITHUB_WORKSPACE/vendor/oplus"
+          cp -a modules/vendor/. "$GITHUB_WORKSPACE/vendor/"
           ls "$GITHUB_WORKSPACE/vendor/oplus/kernel/oplus_performance/sched_assist" | head
-          test -f kernel/kernel/sched_assist/Kconfig && echo "sched_assist symlink OK"
+          test -f kernel-4.19/kernel/sched_assist/Kconfig && echo "sched_assist symlink OK"
           df -h
 
       - name: Configure KVM defconfig
         run: |
-          cd kernel
+          cd kernel-4.19
           cp arch/arm64/configs/k6833v1_64_k419_defconfig arch/arm64/configs/k6833v1_64_k419_kvm_defconfig
           printf '\nCONFIG_VIRTUALIZATION=y\nCONFIG_KVM=y\n' >> arch/arm64/configs/k6833v1_64_k419_kvm_defconfig
           export PATH="$HOME/toolchains/clang-r416183b/bin:$PATH"
@@ -84,8 +84,9 @@ jobs:
       - name: Build kernel Image
         run: |
           export PATH="$HOME/toolchains/clang-r416183b/bin:$PATH"
-          cd kernel
-          make O="$GITHUB_WORKSPACE/out" ARCH=arm64 CC=clang LLVM=1 LLVM_IAS=1 CROSS_COMPILE=aarch64-linux-gnu- CROSS_COMPILE_COMPAT=arm-linux-gnueabi- KCFLAGS="-Wno-error=strict-prototypes" -j"$(nproc)" Image
+          cd kernel-4.19
+          KCF="-Wno-error=strict-prototypes -Wno-error=pointer-to-int-cast -Wno-error=void-pointer-to-int-cast -Wno-error=int-to-pointer-cast -Wno-error=implicit-function-declaration -Wno-error=incompatible-pointer-types -Wno-error=designated-init -Wno-error=return-type -Wno-error=date-time -Wno-error=implicit-int"
+          make O="$GITHUB_WORKSPACE/out" ARCH=arm64 CC=clang LLVM=1 LLVM_IAS=1 CROSS_COMPILE=aarch64-linux-gnu- CROSS_COMPILE_COMPAT=arm-linux-gnueabi- KCFLAGS="$KCF" -j"$(nproc)" Image
           ls -l "$GITHUB_WORKSPACE/out/arch/arm64/boot/"
           gzip -9 -c "$GITHUB_WORKSPACE/out/arch/arm64/boot/Image" > "$GITHUB_WORKSPACE/Image.gz"
           ls -l "$GITHUB_WORKSPACE/Image.gz"
