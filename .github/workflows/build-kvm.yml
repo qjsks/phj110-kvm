@@ -26,13 +26,10 @@ jobs:
       - name: Fetch clang r416183b
         run: |
           mkdir -p "$HOME/toolchains"
-          cd "$HOME/toolchains"
-          git clone --depth 1 --filter=tree:0 --sparse https://android.googlesource.com/platform/prebuilts/clang/host/linux-x86 clang
-          cd clang
-          git sparse-checkout set clang-r416183b
-          test -x clang-r416183b/bin/clang
-          ./clang-r416183b/bin/clang --version | head -1
-          du -sh clang-r416183b
+          git clone --depth 1 https://github.com/LineageOS/android_prebuilts_clang_kernel_linux-x86_clang-r416183b.git "$HOME/toolchains/clang-r416183b"
+          test -x "$HOME/toolchains/clang-r416183b/bin/clang"
+          "$HOME/toolchains/clang-r416183b/bin/clang" --version | head -1
+          du -sh "$HOME/toolchains/clang-r416183b"
 
       - name: Clone OPPO A58 5G kernel source
         run: |
@@ -45,13 +42,13 @@ jobs:
           cd kernel
           cp arch/arm64/configs/k6833v1_64_k419_defconfig arch/arm64/configs/k6833v1_64_k419_kvm_defconfig
           printf '\nCONFIG_VIRTUALIZATION=y\nCONFIG_KVM=y\n' >> arch/arm64/configs/k6833v1_64_k419_kvm_defconfig
-          export PATH="$HOME/toolchains/clang/clang-r416183b/bin:$PATH"
+          export PATH="$HOME/toolchains/clang-r416183b/bin:$PATH"
           make O="$GITHUB_WORKSPACE/out" ARCH=arm64 CC=clang LLVM=1 LLVM_IAS=1 CROSS_COMPILE=aarch64-linux-gnu- CROSS_COMPILE_COMPAT=arm-linux-gnueabi- k6833v1_64_k419_kvm_defconfig
           grep -E "^CONFIG_VIRTUALIZATION=|^CONFIG_KVM=|^CONFIG_KVM_ARM_HOST=" "$GITHUB_WORKSPACE/out/.config"
 
       - name: Build kernel Image
         run: |
-          export PATH="$HOME/toolchains/clang/clang-r416183b/bin:$PATH"
+          export PATH="$HOME/toolchains/clang-r416183b/bin:$PATH"
           cd kernel
           make O="$GITHUB_WORKSPACE/out" ARCH=arm64 CC=clang LLVM=1 LLVM_IAS=1 CROSS_COMPILE=aarch64-linux-gnu- CROSS_COMPILE_COMPAT=arm-linux-gnueabi- -j"$(nproc)" Image
           ls -l "$GITHUB_WORKSPACE/out/arch/arm64/boot/"
