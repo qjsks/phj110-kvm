@@ -34,7 +34,11 @@ jobs:
       - name: Clone OPPO A58 5G kernel source
         run: |
           git clone --depth 1 --branch oppo/mt6833_t_13.0_a58_5g https://github.com/oppo-source/android_kernel_oppo_mt6833.git kernel
-          du -sh kernel
+          git clone --depth 1 --branch oppo/mt6833_t_13.0_a58_5g https://github.com/oppo-source/android_kernel_modules_oppo_mt6833.git modules
+          mkdir -p kernel/vendor
+          cp -a modules/vendor/oplus kernel/vendor/oplus
+          ls kernel/vendor/oplus/kernel/oplus_performance/sched_assist | head
+          du -sh kernel modules
           df -h
 
       - name: Configure KVM defconfig
