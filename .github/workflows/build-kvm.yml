@@ -35,9 +35,10 @@ jobs:
         run: |
           git clone --depth 1 --branch oppo/mt6833_t_13.0_a58_5g https://github.com/oppo-source/android_kernel_oppo_mt6833.git kernel
           git clone --depth 1 --branch oppo/mt6833_t_13.0_a58_5g https://github.com/oppo-source/android_kernel_modules_oppo_mt6833.git modules
-          mkdir -p kernel/vendor
-          cp -a modules/vendor/oplus kernel/vendor/oplus
-          ls kernel/vendor/oplus/kernel/oplus_performance/sched_assist | head
+          mkdir -p "$GITHUB_WORKSPACE/vendor"
+          cp -a modules/vendor/oplus "$GITHUB_WORKSPACE/vendor/oplus"
+          ls "$GITHUB_WORKSPACE/vendor/oplus/kernel/oplus_performance/sched_assist" | head
+          test -f kernel/kernel/sched_assist/Kconfig && echo "sched_assist symlink OK"
           du -sh kernel modules
           df -h
 
