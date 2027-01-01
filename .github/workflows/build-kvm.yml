@@ -107,7 +107,7 @@ jobs:
           export PATH="$HOME/toolchains/clang-r416183b/bin:$PATH"
           cd kernel-4.19
           KCF="-Wno-error=strict-prototypes -Wno-error=pointer-to-int-cast -Wno-error=void-pointer-to-int-cast -Wno-error=int-to-pointer-cast -Wno-error=implicit-function-declaration -Wno-error=incompatible-pointer-types -Wno-error=return-type -Wno-error=date-time -Wno-error=implicit-int"
-          make O="$GITHUB_WORKSPACE/out" ARCH=arm64 CC=clang LLVM=1 LLVM_IAS=1 CROSS_COMPILE=aarch64-linux-gnu- CROSS_COMPILE_COMPAT=arm-linux-gnueabi- KCFLAGS="$KCF" -j"$(nproc)" Image
+          make O="$GITHUB_WORKSPACE/out" ARCH=arm64 CC=clang LLVM=1 LLVM_IAS=1 CROSS_COMPILE=aarch64-linux-gnu- CROSS_COMPILE_COMPAT=arm-linux-gnueabi- TARGET_PRODUCT=k6833v1_64_k419 KCFLAGS="$KCF" -j"$(nproc)" Image
           ls -l "$GITHUB_WORKSPACE/out/arch/arm64/boot/"
           gzip -9 -c "$GITHUB_WORKSPACE/out/arch/arm64/boot/Image" > "$GITHUB_WORKSPACE/Image.gz"
           ls -l "$GITHUB_WORKSPACE/Image.gz"
