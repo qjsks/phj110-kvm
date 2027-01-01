@@ -1,0 +1,68 @@
+name: build-kvm
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 360
+    steps:
+      - name: Free disk space
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache /usr/local/share/boost /usr/share/swift /usr/lib/jvm /opt/microsoft /usr/local/graalvm /usr/local/.ghcup /usr/local/share/powershell 2>/dev/null || true
+          sudo apt-get clean
+          df -h
+
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq build-essential bc bison flex libssl-dev libelf-dev cpio lz4 zstd kmod python3 rsync zip unzip git ca-certificates
+          sudo apt-get install -y -qq binutils-aarch64-linux-gnu gcc-aarch64-linux-gnu binutils-arm-linux-gnueabi gcc-arm-linux-gnueabi || true
+          sudo apt-get install -y -qq libtinfo5 || true
+          aarch64-linux-gnu-elfedit --version | head -1
+          df -h
+
+      - name: Fetch clang r416183b
+        run: |
+          mkdir -p "$HOME/toolchains"
+          cd "$HOME/toolchains"
+          git clone --depth 1 --filter=tree:0 --sparse https://android.googlesource.com/platform/prebuilts/clang/host/linux-x86 clang
+          cd clang
+          git sparse-checkout set clang-r416183b
+          test -x clang-r416183b/bin/clang
+          ./clang-r416183b/bin/clang --version | head -1
+          du -sh clang-r416183b
+
+      - name: Clone OPPO A58 5G kernel source
+        run: |
+          git clone --depth 1 --branch oppo/mt6833_t_13.0_a58_5g https://github.com/oppo-source/android_kernel_oppo_mt6833.git kernel
+          du -sh kernel
+          df -h
+
+      - name: Configure KVM defconfig
+        run: |
+          cd kernel
+          cp arch/arm64/configs/k6833v1_64_k419_defconfig arch/arm64/configs/k6833v1_64_k419_kvm_defconfig
+          printf '\nCONFIG_VIRTUALIZATION=y\nCONFIG_KVM=y\n' >> arch/arm64/configs/k6833v1_64_k419_kvm_defconfig
+          export PATH="$HOME/toolchains/clang/clang-r416183b/bin:$PATH"
+          make O="$GITHUB_WORKSPACE/out" ARCH=arm64 CC=clang LLVM=1 LLVM_IAS=1 CROSS_COMPILE=aarch64-linux-gnu- CROSS_COMPILE_COMPAT=arm-linux-gnueabi- k6833v1_64_k419_kvm_defconfig
+          grep -E "^CONFIG_VIRTUALIZATION=|^CONFIG_KVM=|^CONFIG_KVM_ARM_HOST=" "$GITHUB_WORKSPACE/out/.config"
+
+      - name: Build kernel Image
+        run: |
+          export PATH="$HOME/toolchains/clang/clang-r416183b/bin:$PATH"
+          cd kernel
+          make O="$GITHUB_WORKSPACE/out" ARCH=arm64 CC=clang LLVM=1 LLVM_IAS=1 CROSS_COMPILE=aarch64-linux-gnu- CROSS_COMPILE_COMPAT=arm-linux-gnueabi- -j"$(nproc)" Image
+          ls -l "$GITHUB_WORKSPACE/out/arch/arm64/boot/"
+          gzip -9 -c "$GITHUB_WORKSPACE/out/arch/arm64/boot/Image" > "$GITHUB_WORKSPACE/Image.gz"
+          ls -l "$GITHUB_WORKSPACE/Image.gz"
+
+      - name: Upload raw artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: kernel-images
+          path: |
+            Image.gz
+            out/.config
+            out/arch/arm64/boot/Image
